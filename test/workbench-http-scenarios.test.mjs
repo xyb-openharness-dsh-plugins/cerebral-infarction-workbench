@@ -22,7 +22,7 @@ test.before(async () => {
   apply(ctx, { root: configRoot })
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname
-    const handler = routes.get(path)
+    const handler = routes.get(path) || [...routes.entries()].sort((a, b) => b[0].length - a[0].length).find(([k]) => path === k || path.startsWith(k + '/'))?.[1]
     if (!handler) { res.writeHead(404); res.end(); return }
     handler(req, res)
   })
@@ -44,8 +44,10 @@ async function request(path, method = 'GET', body) {
 test('场景1：疑似急症先呼救；交接字段未知仍可保存为照护者自述', async () => {
   const ui = await request('/api/cerebral-infarction-workbench/ui/')
   assert.equal(ui.status, 200)
-  assert.match(ui.body, /href="tel:120"/)
-  assert.match(ui.body, /症状暂时好转也不要延迟求助/)
+  const appJs = await request('/api/cerebral-infarction-workbench/ui/app.js')
+  assert.equal(appJs.status, 200)
+  assert.match(appJs.body, /立即拨打 120/)
+  assert.match(appJs.body, /症状缓解亦不观望/)
   assert.equal((await request('/api/cerebral-infarction-workbench/bootstrap')).body.dataDirectory.configured, false)
   const unauthorized = await fetch(origin + '/api/cerebral-infarction-workbench/bootstrap', { headers: { 'x-test-unauth': '1' } })
   assert.equal(unauthorized.status, 401)
